@@ -33,6 +33,16 @@ async function check() {
     doc.querySelector('form').reset();
     await wait(300);
     assert.deepEqual([first.value, second.value], [0, 0]);
+    // jsdom reports a hidden page, as Safari can when its window is in the background.
+    const field = doc.getElementById('password');
+    field.focus();
+    field.value = 'bY7!Ms4-KxG5yxL8aq';
+    await wait(650);
+    assert.equal(first.value, 5);
+    field.value = '';
+    await wait(550);
+    assert.equal(first.value, 0);
+    assert.equal(doc.activeElement, field);
     assert.deepEqual(errors, []);
     window.close();
     console.log('Meter DOM tests passed');

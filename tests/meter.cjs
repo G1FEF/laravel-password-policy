@@ -26,8 +26,32 @@ async function run(engine) {
         await page.goto('http://localhost/');
         await page.fill('#password', 'password');
         await page.getByText(/Very weak.*15/).waitFor();
-        await page.fill('#staff', 'bY7!Ms4-KxG5yxL8aq');
+        // A password manager can set a field without a bubbling input event.
+        await page.locator('#staff').evaluate(field => {
+            field.value = 'bY7!Ms4-KxG5yxL8aq';
+            field.dispatchEvent(new Event('change'));
+        });
         await page.getByText('Strong', { exact: true }).waitFor();
+        // Same-length replacements exercise event handling independently of the length check.
+        await page.locator('#staff').evaluate(field => {
+            field.value = 'x'.repeat(field.value.length);
+            field.dispatchEvent(new Event('change'));
+        });
+        await page.getByText(/Aim for Strong/).waitFor();
+        await page.locator('#staff').evaluate(field => {
+            field.dispatchEvent(new Event('paste'));
+            field.value = 'bY7!Ms4-KxG5yxL8aq';
+        });
+        await page.getByText('Strong', { exact: true }).waitFor();
+        await page.locator('#staff').evaluate(field => { field.value = ''; });
+        await page.getByText('16–128 characters').waitFor();
+        await page.locator('#staff').evaluate(field => { field.value = 'bY7!Ms4-KxG5yxL8aq'; });
+        await page.getByText('Strong', { exact: true }).waitFor();
+        await page.fill('#password', '');
+        await page.locator('#password').pressSequentially('password', { delay: 65 });
+        assert.equal(await page.locator('#password').evaluate(field => document.activeElement === field), true);
+        assert.match(await page.locator('[data-password-meter="password"] [role=status]').innerText(), /Use at least 15/);
+        await page.getByText(/Very weak.*15/).waitFor();
         await page.fill('#password', 'x'.repeat(129));
         await page.getByText(/Too long/).waitFor();
         await page.click('button');

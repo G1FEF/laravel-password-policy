@@ -119,6 +119,8 @@ Keep normal login verification, rate limiting, MFA and password storage in the a
        autocomplete="new-password" required>
 ```
 
+The meter updates while you type, without requiring a click or a change of focus. It also checks for silent autofill and clearing while the page is visible. If an application script replaces a password, dispatch an `input` event on the field so even same-length replacements are detected.
+
 Match the profile to the server rule. Use distinct input IDs for multiple meters. The scripts load once per page. Serve assets from your own trusted origin. The advisory meter reads the password in the browser and makes no lookups while typing. PHP makes the final decision and can score differently due to account context and implementation differences. Validation still works without JavaScript.
 
 ## Breach lookup and privacy
