@@ -1,0 +1,20 @@
+{
+    "name": "g1fef/laravel-password-policy",
+    "description": "Configurable Laravel password rules, offline Blade strength meter and LANHIBP-first breach checks",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "illuminate/support": "^12.0 || ^13.0",
+        "illuminate/validation": "^12.0 || ^13.0",
+        "illuminate/view": "^12.0 || ^13.0",
+        "guzzlehttp/guzzle": "^7.9",
+        "bjeavons/zxcvbn-php": "^1.3"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^10.0 || ^11.0",
+        "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0"
+    },
+    "autoload": {"psr-4": {"G1FEF\\PasswordPolicy\\": "src/"}},
+    "extra": {"laravel": {"providers": ["G1FEF\\PasswordPolicy\\PasswordPolicyServiceProvider"]}},
+    "scripts": {"test": "phpunit tests"}
+}

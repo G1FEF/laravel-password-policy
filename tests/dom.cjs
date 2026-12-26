@@ -1,0 +1,41 @@
+const { JSDOM } = require('jsdom');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { setTimeout: wait } = require('node:timers/promises');
+
+async function check() {
+    const html = fs.readFileSync(process.argv[2], 'utf8');
+    const { window } = new JSDOM('<form><input id="password"><input id="staff"></form>' + html,
+        { runScripts: 'outside-only' });
+    const doc = window.document;
+    const [first, second] = doc.querySelectorAll('meter');
+    const [status, staffStatus] = doc.querySelectorAll('[role=status]');
+    const errors = [];
+    window.addEventListener('error', event => errors.push(event.message));
+    for (const name of ['zxcvbn', 'meter']) {
+        window.eval(fs.readFileSync(__dirname + '/../public/' + name + '.js', 'utf8'));
+    }
+    function enter(id, value) {
+        const field = doc.getElementById(id);
+        field.value = value;
+        field.dispatchEvent(new window.Event('input', { bubbles: true }));
+    }
+    enter('password', 'password');
+    enter('staff', 'bY7!Ms4-KxG5yxL8aq');
+    await wait(350);
+    assert.equal(first.value, 1);
+    assert.match(status.textContent, /Very weak.*15/);
+    assert.equal(second.value, 5);
+    assert.equal(staffStatus.textContent, 'Strong');
+    enter('password', 'x'.repeat(129));
+    assert.match(status.textContent, /Too long/);
+    enter('password', 'new password');
+    doc.querySelector('form').reset();
+    await wait(300);
+    assert.deepEqual([first.value, second.value], [0, 0]);
+    assert.deepEqual(errors, []);
+    window.close();
+    console.log('Meter DOM tests passed');
+}
+
+check().catch(error => { console.error(error); process.exitCode = 1; });
