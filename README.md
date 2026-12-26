@@ -2,9 +2,26 @@
 
 Reusable password validation for Laravel 12 and 13. Requires PHP 8.2 or later within the framework's supported range. Enable PHP cURL for separate connection and total timeouts. The meter runs locally with bundled zxcvbn 4.4.2. No CDN or frontend build is required.
 
-## Install from GitHub
+## Install from Packagist (recommended)
 
-Run these commands in your Laravel application.
+From the root of your Laravel application, install [g1fef/laravel-password-policy](https://packagist.org/packages/g1fef/laravel-password-policy) with Composer. No custom repository configuration is required.
+
+```sh
+composer require g1fef/laravel-password-policy
+```
+
+Laravel discovers the service provider automatically. Publish the assets to use the live Blade meter and the configuration file to customise the password rules.
+
+```sh
+php artisan vendor:publish --tag=password-policy-assets
+php artisan vendor:publish --tag=password-policy-config
+```
+
+After upgrading, republish the meter assets with `php artisan vendor:publish --tag=password-policy-assets --force` and merge any new configuration keys manually.
+
+## Alternative installation methods
+
+### Install from GitHub
 
 ```sh
 composer config repositories.password-policy vcs https://github.com/G1FEF/laravel-password-policy.git
@@ -13,7 +30,7 @@ php artisan vendor:publish --tag=password-policy-assets
 php artisan vendor:publish --tag=password-policy-config
 ```
 
-## Install from the ZIP
+### Install from the ZIP
 
 Extract the package to `packages/laravel-password-policy` under the application root. Run these commands from that root.
 
@@ -24,7 +41,7 @@ php artisan vendor:publish --tag=password-policy-assets
 php artisan vendor:publish --tag=password-policy-config
 ```
 
-Laravel discovers the provider automatically. Keep the package directory in the deployment when using the ZIP. After upgrades republish assets with `--force` and merge any new configuration keys manually.
+Keep the extracted package directory in your deployment when using the ZIP.
 
 ## Configure
 
