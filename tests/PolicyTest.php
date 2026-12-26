@@ -50,6 +50,78 @@ final class PolicyTest extends TestCase
             ['password' => PasswordPolicy::rules($profile, $inputs)])->passes();
     }
 
+    private function loadProfileEnvironment(array $values): void
+    {
+        $original = $_SERVER;
+        try {
+            $_SERVER = $values + $_SERVER;
+            $settings = require __DIR__.'/../config/password-policy.php';
+            config(['password-policy.profiles' => $settings['profiles']]);
+        } finally {
+            $_SERVER = $original;
+        }
+    }
+
+    public function test_profile_defaults_and_partial_override(): void
+    {
+        $default = ['min' => 15, 'max' => 128, 'score' => 3];
+        self::assertSame($default, PasswordPolicy::profile('default'));
+        self::assertSame(['min' => 16, 'max' => 128, 'score' => 4], PasswordPolicy::profile('staff'));
+
+        $this->loadProfileEnvironment(['STAFF_PASSWORD_MIN_LENGTH' => '20']);
+        self::assertSame($default, PasswordPolicy::profile('default'));
+        self::assertSame(['min' => 20, 'max' => 128, 'score' => 4], PasswordPolicy::profile('staff'));
+    }
+
+    public function test_environment_controls_both_validation_and_meter(): void
+    {
+        $this->loadProfileEnvironment([
+            'PASSWORD_MIN_LENGTH' => '18',
+            'PASSWORD_MAX_LENGTH' => '22',
+            'PASSWORD_MIN_SCORE' => '0',
+            'STAFF_PASSWORD_MIN_LENGTH' => '20',
+            'STAFF_PASSWORD_MAX_LENGTH' => '24',
+            'STAFF_PASSWORD_MIN_SCORE' => '2',
+        ]);
+        config(['password-policy.breaches.enabled' => false]);
+
+        foreach (['default' => [18, 22, 0], 'staff' => [20, 24, 2]] as $name => [$min, $max, $score]) {
+            self::assertSame(compact('min', 'max', 'score'), PasswordPolicy::profile($name));
+            $html = Blade::render('<x-password-policy::meter :profile="$name" />', compact('name'));
+            foreach (compact('min', 'max', 'score') as $key => $number) {
+                self::assertStringContainsString('data-'.$key.'="'.$number.'"', $html);
+            }
+            $sample = 'y7!B83Mq@2sX9&kL0w47Ga8Fz';
+            self::assertFalse($this->valid(substr($sample, 0, $min - 1), $name));
+            self::assertTrue($this->valid(substr($sample, 0, $min), $name));
+            self::assertTrue($this->valid(substr($sample, 0, $max), $name));
+            self::assertFalse($this->valid(substr($sample, 0, $max + 1), $name));
+        }
+
+        self::assertTrue($this->valid(str_repeat('a', 20)));
+        self::assertFalse($this->valid(str_repeat('a', 20), 'staff'));
+        self::assertSame([], $this->history);
+    }
+
+    public static function invalidSettings(): iterable
+    {
+        yield 'non-numeric score' => ['PASSWORD_MIN_SCORE', 'weak', 'default'];
+        yield 'boolean' => ['STAFF_PASSWORD_MIN_SCORE', 'true', 'staff'];
+        yield 'fraction' => ['PASSWORD_MIN_LENGTH', '15.5', 'default'];
+        yield 'zero length' => ['STAFF_PASSWORD_MIN_LENGTH', '0', 'staff'];
+        yield 'reversed limits' => ['PASSWORD_MAX_LENGTH', '14', 'default'];
+        yield 'score above four' => ['STAFF_PASSWORD_MIN_SCORE', '5', 'staff'];
+        yield 'negative score' => ['PASSWORD_MIN_SCORE', '-1', 'default'];
+    }
+
+    #[DataProvider('invalidSettings')]
+    public function test_invalid_environment_is_rejected(string $key, string $value, string $profile): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->loadProfileEnvironment([$key => $value]);
+        PasswordPolicy::rules($profile);
+    }
+
     public function test_local_checks_run_before_network(): void
     {
         foreach ([null, [], 'short', str_repeat('x', 129), 'passwordpasswordpassword'] as $bad) {

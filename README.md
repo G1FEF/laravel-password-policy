@@ -14,7 +14,7 @@ From the root of your Laravel application, install [g1fef/laravel-password-polic
 composer require g1fef/laravel-password-policy
 ```
 
-Laravel discovers the service provider automatically. Publish the assets to use the live Blade meter and the configuration file to customise the password rules.
+Laravel discovers the service provider automatically. Publish the assets to use the live Blade meter. Publishing the configuration file is optional when using only the built-in environment variables.
 
 ```sh
 php artisan vendor:publish --tag=password-policy-assets
@@ -49,6 +49,32 @@ Keep the extracted package directory in your deployment when using the ZIP.
 
 ## Configure
 
+### Password profiles
+
+From v1.1.0, set any of these six variables in your application's `.env`. Omitted settings keep the defaults shown below. The server-side validator and the Blade meter use the same values when given the same profile.
+
+```dotenv
+PASSWORD_MIN_LENGTH=15
+PASSWORD_MAX_LENGTH=128
+PASSWORD_MIN_SCORE=3
+
+STAFF_PASSWORD_MIN_LENGTH=16
+STAFF_PASSWORD_MAX_LENGTH=128
+STAFF_PASSWORD_MIN_SCORE=4
+```
+
+Lengths must be positive integers with the maximum at least as large as the minimum. Keep the maximum bounded because scoring long inputs is expensive. The minimum zxcvbn score is an integer from 0 to 4. A score of 0 removes the strength threshold while leaving length and breach checks in place.
+
+For example, set only `STAFF_PASSWORD_MIN_LENGTH=20` to require at least 20 characters for staff while keeping the default profile unchanged. You can define additional profiles in `config/password-policy.php`.
+
+Run `php artisan config:cache` after changing settings on deployments that cache configuration.
+
+### Upgrading from v1.0.0
+
+Run `composer require g1fef/laravel-password-policy:^1.1`. If you previously published `config/password-policy.php`, its existing profiles take precedence. Merge the integer helper and the two profile definitions from `vendor/g1fef/laravel-password-policy/config/password-policy.php` into your application's copy, preserving any custom defaults, extra profiles and breach settings. Rebuild the configuration cache after merging. Applications without a published config pick up the new settings automatically.
+
+### Breach checks
+
 To check passwords on your own network, follow the [LANHIBP installation instructions](https://github.com/G1FEF/LANHIBP) to set up a local server. If you leave `LANHIBP_SERVER` unset, the package queries public HIBP directly.
 
 Set a trusted LANHIBP origin in the application's .env. Use the hostname on its certificate. The optional CA file must be readable by PHP.
@@ -61,19 +87,12 @@ PASSWORD_BREACH_CHECK=true
 
 Run `php artisan config:cache` on deployments that cache configuration. A bare host with optional port uses HTTPS. A URL ending in /v1/check is also accepted. Keep this setting under operator control.
 
-Edit `config/password-policy.php` to add or adjust profiles. Each needs integer min, max and score values. Scores run from 0 to 4. Keep maximum lengths bounded because scoring is computationally expensive.
-
-| Profile | Characters | Minimum score |
-| --- | --- | --- |
-| default | 15–128 | 3 |
-| staff | 16–128 | 4 |
-
 ## Validate a new password
 
 Use the rules at registration, password change and reset. Choose the profile on the server. Use the target account's details when resetting passwords.
 
 ```php
-use G1FEF\\PasswordPolicy\\PasswordPolicy;
+use G1FEF\PasswordPolicy\PasswordPolicy;
 
 $validated = $request->validate([
     'password' => PasswordPolicy::rules('default', [
