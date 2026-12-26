@@ -16,7 +16,8 @@ async function run(engine) {
                 return route.fulfill({ contentType: 'text/html', body: '<meta charset="utf-8"><form><input type="password" id="password"><input type="password" id="staff"><button type="reset">Reset</button></form>' + require('node:fs').readFileSync(process.argv[2], 'utf8') });
             }
             for (const name of ['meter.js', 'zxcvbn.js']) {
-                if (url.endsWith('/vendor/password-policy/' + name)) {
+                if (new URL(url).pathname === '/vendor/password-policy/' + name
+                    && /^\?v=[a-f0-9]{32}$/.test(new URL(url).search)) {
                     return route.fulfill({ path: path.join(__dirname, '../public', name) });
                 }
             }

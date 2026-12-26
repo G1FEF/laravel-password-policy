@@ -14,14 +14,23 @@ From the root of your Laravel application, install [g1fef/laravel-password-polic
 composer require g1fef/laravel-password-policy
 ```
 
-Laravel discovers the service provider automatically. Publish the assets to use the live Blade meter. Publishing the configuration file is optional when using only the built-in environment variables.
+Laravel discovers the provider automatically. With the standard Laravel Composer scripts enabled, the meter assets are published on installation and refreshed on updates. To customise the profiles beyond the built-in environment variables, optionally publish the configuration once.
 
 ```sh
-php artisan vendor:publish --tag=password-policy-assets
 php artisan vendor:publish --tag=password-policy-config
 ```
 
-After upgrading, republish the meter assets with `php artisan vendor:publish --tag=password-policy-assets --force` and merge any new configuration keys manually.
+### Asset updates and browser caching
+
+Laravel's `post-update-cmd` publishes the `laravel-assets` group. For deployments using `composer install` with a lock file, successful `php artisan package:discover` runs also restore missing or outdated assets. Keep `public/vendor/password-policy` writable during deployment. Local edits to the bundled scripts will be overwritten. Your published `config/password-policy.php` is left alone.
+
+The Blade component adds a content hash to each script URL, for example `meter.js?v=…`. When a script changes, the next page load fetches the updated file automatically. If you use a CDN, include the query string in its cache key. Refresh any cached HTML or overridden meter view that still contains the old URLs.
+
+If you disable Composer scripts or omit both Laravel hooks, run this command as part of deployment after installing dependencies and discovering the provider.
+
+```sh
+php artisan vendor:publish --tag=password-policy-assets --force
+```
 
 ## Alternative installation methods
 
@@ -30,8 +39,6 @@ After upgrading, republish the meter assets with `php artisan vendor:publish --t
 ```sh
 composer config repositories.password-policy vcs https://github.com/G1FEF/laravel-password-policy.git
 composer require 'g1fef/laravel-password-policy:^1.0'
-php artisan vendor:publish --tag=password-policy-assets
-php artisan vendor:publish --tag=password-policy-config
 ```
 
 ### Install from the ZIP
@@ -41,8 +48,6 @@ Extract the package to `packages/laravel-password-policy` under the application 
 ```sh
 composer config repositories.password-policy path packages/laravel-password-policy
 composer require 'g1fef/laravel-password-policy:@dev'
-php artisan vendor:publish --tag=password-policy-assets
-php artisan vendor:publish --tag=password-policy-config
 ```
 
 Keep the extracted package directory in your deployment when using the ZIP.

@@ -6,6 +6,7 @@
     <span role="status" aria-live="polite">{{ $policy['min'] }}–{{ $policy['max'] }} characters</span>
 </div>
 @once
-    <script defer src="{{ asset('vendor/password-policy/zxcvbn.js') }}"></script>
-    <script defer src="{{ asset('vendor/password-policy/meter.js') }}"></script>
+    @foreach (\G1FEF\PasswordPolicy\MeterAssets::urls() as $script)
+        <script defer src="{{ $script }}"></script>
+    @endforeach
 @endonce
