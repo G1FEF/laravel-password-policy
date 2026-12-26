@@ -28,6 +28,8 @@ Laravel discovers the provider automatically. Keep the package directory in the 
 
 ## Configure
 
+To check passwords on your own network, follow the [LANHIBP installation instructions](https://github.com/G1FEF/LANHIBP) to set up a local server. If you leave `LANHIBP_SERVER` unset, the package queries public HIBP directly.
+
 Set a trusted LANHIBP origin in the application's .env. Use the hostname on its certificate. The optional CA file must be readable by PHP.
 
 ```dotenv
