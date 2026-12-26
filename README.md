@@ -1,5 +1,9 @@
 # Laravel Password Policy
 
+[![Latest Stable Version](https://poser.pugx.org/g1fef/laravel-password-policy/v/stable)](https://packagist.org/packages/g1fef/laravel-password-policy)
+[![Total Downloads](https://poser.pugx.org/g1fef/laravel-password-policy/downloads)](https://packagist.org/packages/g1fef/laravel-password-policy/stats)
+[![Licence](https://poser.pugx.org/g1fef/laravel-password-policy/license)](https://github.com/G1FEF/laravel-password-policy/blob/main/LICENSE)
+
 Reusable password validation for Laravel 12 and 13. Requires PHP 8.2 or later within the framework's supported range. Enable PHP cURL for separate connection and total timeouts. The meter runs locally with bundled zxcvbn 4.4.2. No CDN or frontend build is required.
 
 ## Install from Packagist (recommended)
