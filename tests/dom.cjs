@@ -8,12 +8,17 @@ async function check() {
     const { window } = new JSDOM('<form><input id="password"><input id="staff"></form>' + html,
         { runScripts: 'outside-only' });
     const doc = window.document;
-    const [first, second] = doc.querySelectorAll('meter');
     const [status, staffStatus] = doc.querySelectorAll('[role=status]');
     const errors = [];
     window.addEventListener('error', event => errors.push(event.message));
     for (const name of ['zxcvbn', 'meter']) {
         window.eval(fs.readFileSync(__dirname + '/../public/' + name + '.js', 'utf8'));
+    }
+    const [first, second] = doc.querySelectorAll('svg[role="meter"]');
+    function level(bar) {
+        const score = Number(bar.getAttribute('aria-valuenow'));
+        assert.equal(bar.lastElementChild.getAttribute('width'), score * 20 + '%');
+        return score;
     }
     function enter(id, value) {
         const field = doc.getElementById(id);
@@ -23,25 +28,25 @@ async function check() {
     enter('password', 'password');
     enter('staff', 'bY7!Ms4-KxG5yxL8aq');
     await wait(350);
-    assert.equal(first.value, 1);
+    assert.equal(level(first), 1);
     assert.match(status.textContent, /Very weak.*15/);
-    assert.equal(second.value, 5);
+    assert.equal(level(second), 5);
     assert.equal(staffStatus.textContent, 'Strong');
     enter('password', 'x'.repeat(129));
     assert.match(status.textContent, /Too long/);
     enter('password', 'new password');
     doc.querySelector('form').reset();
     await wait(300);
-    assert.deepEqual([first.value, second.value], [0, 0]);
+    assert.deepEqual([level(first), level(second)], [0, 0]);
     // jsdom reports a hidden page, as Safari can when its window is in the background.
     const field = doc.getElementById('password');
     field.focus();
     field.value = 'bY7!Ms4-KxG5yxL8aq';
     await wait(650);
-    assert.equal(first.value, 5);
+    assert.equal(level(first), 5);
     field.value = '';
     await wait(550);
-    assert.equal(first.value, 0);
+    assert.equal(level(first), 0);
     assert.equal(doc.activeElement, field);
     assert.deepEqual(errors, []);
     window.close();

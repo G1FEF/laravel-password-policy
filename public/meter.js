@@ -4,27 +4,56 @@
     const states = new WeakMap();
     const selector = '[data-password-meter]';
 
+    // Safari can leave the native meter unpainted even after its value changes.
+    // Enhance existing Blade markup so cached views also get the new bar.
+    function draw(box, level) {
+        let bar = box.querySelector('svg[role="meter"]');
+        if (!bar) {
+            const native = box.querySelector('meter');
+            const ns = 'http://www.w3.org/2000/svg';
+            bar = document.createElementNS(ns, 'svg');
+            bar.setAttribute('width', '100');
+            bar.setAttribute('height', '12');
+            bar.setAttribute('role', 'meter');
+            bar.setAttribute('aria-label', native.getAttribute('aria-label') || 'Password strength');
+            bar.setAttribute('aria-valuemin', '0');
+            bar.setAttribute('aria-valuemax', '5');
+            const track = document.createElementNS(ns, 'rect');
+            track.setAttribute('width', '100%');
+            track.setAttribute('height', '100%');
+            track.setAttribute('rx', '6');
+            track.setAttribute('fill', '#e5e7eb');
+            bar.append(track, track.cloneNode());
+            native.replaceWith(bar);
+        }
+
+        bar.setAttribute('aria-valuenow', level);
+        bar.setAttribute('aria-valuetext', level ? labels[level - 1] : 'Not scored');
+        const fill = bar.lastElementChild;
+        fill.setAttribute('width', (level * 20) + '%');
+        fill.setAttribute('fill', level < 3 ? '#c93132' : level === 3 ? '#b96a00' : '#14804a');
+    }
+
     function render(box, input) {
         const min = Number(box.dataset.min);
         const max = Number(box.dataset.max);
-        const meter = box.querySelector('meter');
         const status = box.querySelector('[role="status"]');
         const value = input.value;
         if (!value || typeof window.zxcvbn !== 'function') {
-            meter.value = 0;
+            draw(box, 0);
             status.textContent = min + '–' + max + ' characters';
             return;
         }
 
         const length = value.length > 2 * max ? value.length : Array.from(value).length;
         if (length > max) {
-            meter.value = 0;
+            draw(box, 0);
             status.textContent = 'Too long. Maximum ' + max + ' characters.';
             return;
         }
 
         const score = window.zxcvbn(value).score;
-        meter.value = score + 1;
+        draw(box, score + 1);
         let hint = '';
         if (length < min) hint = 'Use at least ' + min + ' characters.';
         else if (score < Number(box.dataset.score)) hint = 'Aim for ' + labels[box.dataset.score] + ' or better.';

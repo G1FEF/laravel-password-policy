@@ -25,14 +25,19 @@ async function run(engine) {
             return route.abort();
         });
         await page.goto('http://localhost/');
+        const widths = () => page.locator('svg[role="meter"]').evaluateAll(bars =>
+            bars.map(bar => Math.round(100 * bar.lastElementChild.getBoundingClientRect().width
+                / bar.firstElementChild.getBoundingClientRect().width)));
         await page.fill('#password', 'password');
         await page.getByText(/Very weak.*15/).waitFor();
+        assert.deepEqual(await widths(), [20, 0]);
         // A password manager can set a field without a bubbling input event.
         await page.locator('#staff').evaluate(field => {
             field.value = 'bY7!Ms4-KxG5yxL8aq';
             field.dispatchEvent(new Event('change'));
         });
         await page.getByText('Strong', { exact: true }).waitFor();
+        assert.deepEqual(await widths(), [20, 100]);
         // Same-length replacements exercise event handling independently of the length check.
         await page.locator('#staff').evaluate(field => {
             field.value = 'x'.repeat(field.value.length);
@@ -57,7 +62,7 @@ async function run(engine) {
         await page.getByText(/Too long/).waitFor();
         await page.click('button');
         await page.getByText('16–128 characters').waitFor();
-        assert.deepEqual(await page.locator('meter').evaluateAll(nodes => nodes.map(n => n.value)), [0, 0]);
+        assert.deepEqual(await widths(), [0, 0]);
         assert.deepEqual(unexpected, []);
         console.log(engine.name() + ' passed');
     } finally {
