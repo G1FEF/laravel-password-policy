@@ -136,6 +136,41 @@ Match the profile to the server rule. Use distinct input IDs for multiple meters
 
 Set PASSWORD_BREACH_CHECK=false to disable both services. Do not log passwords, validation payloads or LAN request bodies in APM, Telescope, proxies or debug middleware. Monitor the LAN service independently. An outage allows passwords absent from local strength checks to pass without breach verification.
 
+### Check service availability
+
+Call `availability()` from a trusted admin tool or monitoring job. It checks both lookup APIs on demand, even when automatic breach checks are disabled or the LAN lookup succeeds. It never takes a user password.
+
+```php
+use G1FEF\PasswordPolicy\BreachChecker;
+
+$status = app(BreachChecker::class)->availability();
+
+foreach ($status as $service => $check) {
+    if (! $check['available']) {
+        logger()->warning("{$service} unavailable", $check);
+    }
+}
+```
+
+For a one-off check from the application directory, use this command.
+
+```sh
+php artisan tinker --execute='dump(app(\G1FEF\PasswordPolicy\BreachChecker::class)->availability());'
+```
+
+This example shows a LAN server still syncing.
+
+```json
+{
+    "lanhibp": {"available": false, "reason": "LANHIBP initial synchronisation is incomplete.", "http_status": 503},
+    "public_hibp": {"available": true, "reason": null, "http_status": 200}
+}
+```
+
+Each API must detect the [documented LANHIBP test value](https://github.com/G1FEF/LANHIBP/blob/main/ribbon/API.md) `password`. The LAN server receives its fixed digest and public HIBP receives only `5BAA6`. This verifies one known range. It does not establish that every range is current. The probes run sequentially with the configured timeouts.
+
+An unset LAN server is reported as unavailable with a configuration reason. The HTTP status is null if no response was received. An invalid response or missing known match can report HTTP 200 with `available` set to false. Transport details such as DNS, timeouts and certificate failures depend on the HTTP handler exposing a cURL error number. Reasons omit raw exceptions, request URLs and response bodies. Keep diagnostics separate from normal password validation, which continues to use LAN first and only falls back on failure.
+
 ## Tests
 
 Run from the package directory. PHPUnit uses Orchestra Testbench and simulated Guzzle transports. No real password services are contacted.

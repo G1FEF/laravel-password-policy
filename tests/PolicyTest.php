@@ -234,6 +234,75 @@ final class PolicyTest extends TestCase
         self::assertSame('', (string) $this->history[0]['request']->getBody());
     }
 
+    public function test_availability_checks_both_lookup_apis_even_when_validation_is_disabled(): void
+    {
+        config(['password-policy.breaches.enabled' => false]);
+        $digest = strtoupper(sha1('password'));
+        $checker = $this->mockHttp(new Response(200, [], '{"possibly_pwned":true}'),
+            new Response(200, [], str_repeat('0', 35).":0\r\n".substr($digest, 5).":123\r\n"));
+        $healthy = ['available' => true, 'reason' => null, 'http_status' => 200];
+        self::assertSame(['lanhibp' => $healthy, 'public_hibp' => $healthy], $checker->availability());
+        self::assertCount(2, $this->history);
+        [$lan, $public] = array_column($this->history, 'request');
+        self::assertSame('https://lan.test:8443/v1/check', (string) $lan->getUri());
+        self::assertSame($digest, (string) $lan->getBody());
+        self::assertSame('https://api.pwnedpasswords.com/range/5BAA6', (string) $public->getUri());
+        self::assertSame('', (string) $public->getBody());
+        self::assertSame('true', $public->getHeaderLine('Add-Padding'));
+    }
+
+    public static function diagnosticFailures(): iterable
+    {
+        yield 'initial sync' => [new Response(503, [], '{"error":"initial_sync"}'), 503, 'synchronisation'];
+        yield 'range unavailable' => [new Response(503, [], '{"error":"range_unavailable"}'), 503, 'range'];
+        yield 'forbidden' => [new Response(403), 403, 'allowlist'];
+        yield 'redirect' => [new Response(302), 302, 'Redirect'];
+        yield 'invalid JSON' => [new Response(200, [], 'sensitive detail'), 200, 'possibly_pwned'];
+        yield 'negative test result' => [new Response(200, [], '{"possibly_pwned":false}'), 200, 'not detected'];
+        yield 'unrecognised error' => [new Response(503, [], '{"error":"sensitive detail"}'), 503, 'HTTP status 503'];
+        foreach ([6 => 'DNS', 7 => 'connect', 28 => 'timed out', 35 => 'TLS', 60 => 'certificate'] as $errno => $reason) {
+            yield $reason => [new ConnectException('sensitive detail', new Request('POST', 'https://lan.test'),
+                null, ['errno' => $errno]), null, $reason];
+        }
+    }
+
+    #[DataProvider('diagnosticFailures')]
+    public function test_diagnostics_report_independent_sanitised_failures($failure, ?int $status, string $reason): void
+    {
+        $result = $this->mockHttp($failure, new Response(429, [], 'sensitive detail'))->availability();
+        self::assertFalse($result['lanhibp']['available']);
+        self::assertSame($status, $result['lanhibp']['http_status']);
+        self::assertStringContainsString($reason, $result['lanhibp']['reason']);
+        self::assertFalse($result['public_hibp']['available']);
+        self::assertSame(429, $result['public_hibp']['http_status']);
+        self::assertStringContainsString('rate limit', $result['public_hibp']['reason']);
+        self::assertStringNotContainsString('sensitive detail', json_encode($result));
+    }
+
+    public function test_invalid_lan_configuration_does_not_prevent_the_public_probe(): void
+    {
+        config(['password-policy.breaches.server' => null]);
+        $result = $this->mockHttp(new Response(200, [], substr(sha1('password'), 5).':1'))->availability();
+        self::assertSame(['available' => false, 'reason' => 'LANHIBP_SERVER is not configured.',
+            'http_status' => null], $result['lanhibp']);
+        self::assertTrue($result['public_hibp']['available']);
+        self::assertCount(1, $this->history);
+
+        config(['password-policy.breaches.server' => 'lan.test', 'password-policy.breaches.ca' => '/missing/ca.pem']);
+        $result = $this->mockHttp(new Response(200, [], '<html>'))->availability();
+        self::assertStringContainsString('LANHIBP_CA', $result['lanhibp']['reason']);
+        self::assertStringContainsString('Invalid', $result['public_hibp']['reason']);
+    }
+
+    public function test_public_padding_does_not_count_as_a_successful_probe(): void
+    {
+        $result = $this->mockHttp(new Response(200, [], '{"possibly_pwned":true}'),
+            new Response(200, [], substr(sha1('password'), 5).':0'))->availability();
+        self::assertTrue($result['lanhibp']['available']);
+        self::assertFalse($result['public_hibp']['available']);
+        self::assertStringContainsString('not detected', $result['public_hibp']['reason']);
+    }
+
     public function test_blade(): void
     {
         $html = Blade::render('<x-password-policy::meter /><x-password-policy::meter for="staff" profile="staff" />');
